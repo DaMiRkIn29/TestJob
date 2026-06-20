@@ -1,0 +1,92 @@
+*** Begin Patch
+*** Update File: F:\Projects\AiSong\rhythmic_translator.py
+@@
+     def translate_with_rhythm(self, transcription_data: Dict, 
+                              target_lang: str) -> Dict:
+@@
+-        source_lang = transcription_data.get('language', 'auto')
+--        source_text = transcription_data.get('text', '')
+--        segments = transcription_data.get('segments', [])
+-        source_lang = transcription_data.get('language', 'auto')
+-        source_text = transcription_data.get('text', '')
+-        segments = transcription_data.get('segments', [])
++        source_lang = transcription_data.get('language', 'auto')
++        source_text = transcription_data.get('text', '')
++        segments = transcription_data.get('segments', [])
++
++        # Перед переводом пробуем склеить слишком короткие/оторванные сегменты,
++        # чтобы фразы типа "Maybe now we can kill" + "The enemy"
++        # воспринимались как один ритмический блок.
++        segments = self._merge_short_segments_for_rhythm(segments)
+@@
+         return result
+@@
+     def save_translation(self, translation_data: Dict, output_dir: Path, 
+                         base_name: str) -> Dict[str, Path]:
+@@
+         return {
+             'json_path': json_path,
+             'txt_path': txt_path
+         }
++
++    def _merge_short_segments_for_rhythm(self, segments: List[Dict]) -> List[Dict]:
++        """
++        Объединение соседних очень коротких сегментов, чтобы не рвать
++        единые фразы на обрывки вроде "Maybe now we can kill" / "The enemy".
++        """
++        if not segments:
++            return []
++
++        merged: List[Dict] = []
++        buffer = None
++
++        for seg in segments:
++            text = (seg.get('text') or '').strip()
++            start = float(seg.get('start', 0.0))
++            end = float(seg.get('end', start))
++
++            if buffer is None:
++                buffer = seg.copy()
++                continue
++
++            prev_end = float(buffer.get('end', buffer.get('start', 0.0)))
++            gap = max(0.0, start - prev_end)
++
++            # Признаки "очень короткого" сегмента, который скорее всего
++            # является продолжением предыдущей фразы:
++            # - мало слов (<= 2)
++            # - или очень мало символов
++            # - и маленький временной зазор между сегментами
++            word_count = len(text.split())
++            is_very_short = (word_count <= 2) or (len(text) <= 6)
++            small_gap = gap <= 0.4
++
++            if is_very_short and small_gap:
++                # Склеиваем с предыдущим сегментом
++                prev_text = (buffer.get('text') or '').rstrip()
++                if text:
++                    if prev_text:
++                        buffer['text'] = (prev_text + ' ' + text).strip()
++                    else:
++                        buffer['text'] = text
++                buffer['end'] = end
++                # Склеиваем и оригинальный текст, если есть
++                prev_orig = (buffer.get('original_text') or buffer.get('text', '')).rstrip()
++                curr_orig = (seg.get('text') or '').strip()
++                if curr_orig:
++                    if prev_orig:
++                        buffer['original_text'] = (prev_orig + ' ' + curr_orig).strip()
++                    else:
++                        buffer['original_text'] = curr_orig
++            else:
++                # Завершаем предыдущий буфер и начинаем новый
++                merged.append(buffer)
++                buffer = seg.copy()
++
++        if buffer is not None:
++            merged.append(buffer)
++
++        return merged
+*** End Patch
+*** End Patch
+"""}>>

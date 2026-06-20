@@ -1,0 +1,11 @@
+setuptools>=65.0.0,<66.0.0
+wheel>=0.40.0
+torch>=2.0.0
+torchaudio>=2.0.0
+demucs>=4.0.0
+soundfile>=0.12.1
+# numpy используется torchaudio/whisper/demucs; без синтеза речи фиксировать 1.22.0 не нужно
+numpy>=1.22.0
+openai-whisper>=20231117
+ffmpeg-python>=0.2.0
+pygame>=2.5.0
